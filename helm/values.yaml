@@ -1,0 +1,49 @@
+# Overrides for the official Apache Airflow chart (subchart key: `airflow`).
+# These mirror the Terraform deployment defaults in terraform/.
+airflow:
+  executor: KubernetesExecutor
+
+  # Provision the metadata database in-cluster for demos. Point at a managed
+  # Postgres (RDS / Cloud SQL) via `data.metadataConnection` for production.
+  postgresql:
+    enabled: true
+  pgbouncer:
+    enabled: true
+
+  webserver:
+    replicas: 1
+    service:
+      type: LoadBalancer
+    defaultUser:
+      enabled: true
+      username: admin
+      role: Admin
+      # Provide the password via a secret in production; never commit it.
+      password: change-me
+
+  scheduler:
+    replicas: 2
+
+  triggerer:
+    enabled: true
+    replicas: 1
+
+  # Sync DAGs from this repository. Replace with your fork/branch as needed.
+  dags:
+    persistence:
+      enabled: true
+      size: 5Gi
+    gitSync:
+      enabled: false
+      repo: https://github.com/abhisheksawant52/airflow-enterprise.git
+      branch: main
+      subPath: src/dags
+
+  logs:
+    persistence:
+      enabled: true
+      size: 10Gi
+
+  config:
+    core:
+      load_examples: "False"

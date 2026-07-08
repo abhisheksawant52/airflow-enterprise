@@ -1,14 +1,20 @@
+"""Enterprise ETL pipeline DAG.
+
+Demonstrates production Airflow patterns: task branching, retries with
+exponential backoff, SLAs, tags, and ``catchup=False``. The transform step is
+skipped in favour of an alerting branch when too much invalid data arrives.
 """
-Enterprise ETL Pipeline DAG - Extracts, transforms, and loads data.
-Demonstrates production Airflow patterns: sensors, branching, retries, SLAs.
-"""
-from datetime import datetime, timedelta
-from airflow import DAG
-from airflow.operators.python import PythonOperator, BranchPythonOperator
-from airflow.operators.empty import EmptyOperator
-from airflow.utils.dates import days_ago
+
+from __future__ import annotations
+
 import logging
 import random
+from datetime import timedelta
+
+from airflow import DAG
+from airflow.operators.empty import EmptyOperator
+from airflow.operators.python import BranchPythonOperator, PythonOperator
+from airflow.utils.dates import days_ago
 
 logger = logging.getLogger(__name__)
 
@@ -20,38 +26,54 @@ DEFAULT_ARGS = {
     "retries": 3,
     "retry_delay": timedelta(minutes=5),
     "retry_exponential_backoff": True,
+    "sla": timedelta(hours=2),
 }
 
+INVALID_RATIO_THRESHOLD = 0.1
+
+
 def extract_data(**context):
+    """Pull raw records from source systems and stage them via XCom."""
     logger.info("Extracting data from source systems...")
-    records = [{"id": i, "value": __import__("random").uniform(1, 100)} for i in range(100)]
+    records = [{"id": i, "value": random.uniform(1, 100)} for i in range(100)]
     context["ti"].xcom_push(key="raw_records", value=records)
     logger.info("Extracted %d records", len(records))
     return len(records)
 
+
 def validate_data(**context):
+    """Branch to invalid-data handling when too many records are invalid."""
     records = context["ti"].xcom_pull(key="raw_records", task_ids="extract")
     if not records:
         raise ValueError("No records extracted")
     invalid = [r for r in records if r["value"] < 0]
-    if len(invalid) > len(records) * 0.1:
+    if len(invalid) > len(records) * INVALID_RATIO_THRESHOLD:
         return "handle_invalid_data"
     return "transform_data"
 
+
 def transform_data(**context):
+    """Apply business transformations and stage the results."""
     records = context["ti"].xcom_pull(key="raw_records", task_ids="extract")
-    transformed = [{"id": r["id"], "value": round(r["value"] * 1.1, 2), "processed": True} for r in records]
+    transformed = [
+        {"id": r["id"], "value": round(r["value"] * 1.1, 2), "processed": True} for r in records
+    ]
     context["ti"].xcom_push(key="transformed_records", value=transformed)
     logger.info("Transformed %d records", len(transformed))
 
+
 def load_data(**context):
+    """Load transformed records into the target warehouse."""
     records = context["ti"].xcom_pull(key="transformed_records", task_ids="transform_data")
     logger.info("Loading %d records to data warehouse...", len(records))
-    # In production: insert into database/data warehouse
+    # In production: insert into database / data warehouse here.
     logger.info("Load complete")
 
+
 def handle_invalid(**context):
+    """Alert the on-call team when invalid data rates spike."""
     logger.warning("High rate of invalid data detected - alerting team")
+
 
 with DAG(
     dag_id="enterprise_etl_pipeline",

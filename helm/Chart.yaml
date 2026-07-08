@@ -1,2 +1,15 @@
+apiVersion: v2
 name: airflow-enterprise
+description: Umbrella chart that deploys Apache Airflow with enterprise defaults
+type: application
 version: 0.1.0
+appVersion: "2.9.3"
+keywords:
+  - airflow
+  - etl
+  - orchestration
+home: https://github.com/abhisheksawant52/airflow-enterprise
+dependencies:
+  - name: airflow
+    version: "1.14.0"
+    repository: https://airflow.apache.org
