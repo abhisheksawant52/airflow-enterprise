@@ -13,7 +13,7 @@
 apache-airflow==2.9.3
 apache-airflow-providers-amazon==8.24.0
 apache-airflow-providers-google==10.20.0
-apache-airflow-providers-postgres==5.11.0
+apache-airflow-providers-postgres==6.8.0
 apache-airflow-providers-http==4.11.0
 pandas>=2.0
 pydantic>=2.5
